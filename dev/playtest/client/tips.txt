@@ -1,0 +1,17 @@
+# Tips: loaded from the resource packs, the remote format, and a tip drawn on the pause screen.
+cmd time set 6000
+cmd gamemode creative @a
+cmd tp @a 0.5 -60 0.5 -90 0
+wait 40
+java mod_loaded
+java tips_loaded
+java tips_remote
+
+# the pause screen (no commands while the game is paused)
+java tips_pause
+wait 30
+screen pause_open PauseScreen
+shot 01_pause_tip
+java tips_drawn
+close
+wait 10

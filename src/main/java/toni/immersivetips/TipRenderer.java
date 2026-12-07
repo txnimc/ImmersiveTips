@@ -1,107 +1,64 @@
 package toni.immersivetips;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import toni.immersivemessages.api.ImmersiveMessage;
 import toni.immersivetips.foundation.config.AllConfigs;
 
-import lombok.Getter;
-
-import net.minecraft.client.player.LocalPlayer;
-import toni.immersivemessages.renderers.CaxtonRenderer;
-import toni.immersivemessages.renderers.ITooltipRenderer;
-import toni.immersivemessages.renderers.VanillaRenderer;
-import toni.lib.utils.PlatformUtils;
-
-import java.util.LinkedList;
-import java.util.Queue;
-
+/** Draws one tip at a time on the screens that have tips, with Immersive Messages. */
 public class TipRenderer {
-    private static final Queue<ImmersiveMessage> tooltipQueue = new LinkedList<>();
-    @Getter
-    private static final ITooltipRenderer renderer = initRenderer();
-
-    private static final float NANOSECONDS_PER_TICK = 1000000000.0f / 20; // 50 million ns per tick for 20 ticks per second
+    private static final float NANOSECONDS_PER_TICK = 1000000000.0f / 20;
     private static long lastTime = System.nanoTime();
+    private static long framesDrawn;
 
     private static ImmersiveMessage currentTooltip;
 
-    public static void drawOnScreen(GuiGraphics graphics, Screen screen, float delta) {
-        var isEnabled = ImmersiveTipsClient.EnabledScreens.contains(screen.getClass()) || AllConfigs.client().whitelistedScreens.get().contains(screen.getClass().getName());
-        if (!isEnabled || AllConfigs.client().blacklistedScreens.get().contains(screen.getClass().getName()))
-            return;
-
-
-        if (ImmersiveTips.LocalTips.isEmpty() && ImmersiveTips.RemoteTips.isEmpty()) {
-            return;
-        }
-
-        if (tooltipQueue.isEmpty())
-        {
-            var randomTip = ImmersiveTips.getNextTip();
-            if (randomTip == null)
-                 return;
-
-            randomTip.getMessage().animation.resetPlayhead(0f);
-            if (randomTip.getMessage().subtext != null)
-                randomTip.getMessage().subtext.animation.resetPlayhead(0f);
-
-            tooltipQueue.add(randomTip.getMessage());
-        }
-
-        render(graphics, delta);
+    public static boolean isEnabledOn(Screen screen) {
+        var config = AllConfigs.client();
+        if (config == null) return false;
+        String name = screen.getClass().getName();
+        if (config.blacklistedScreens.get().contains(name)) return false;
+        return ImmersiveTipsClient.EnabledScreens.contains(screen.getClass()) || config.whitelistedScreens.get().contains(name);
     }
 
+    public static void drawOnScreen(GuiGraphicsExtractor graphics, Screen screen, float delta) {
+        if (!isEnabledOn(screen))
+            return;
 
-    static void render(GuiGraphics graphics, float delta) {
         long currentTime = System.nanoTime();
-
-        var partialTicks = (currentTime - lastTime) / NANOSECONDS_PER_TICK;
+        // real time, not game ticks (the game may be paused); after a while without a tip screen, start from now
+        float ticks = Math.min((currentTime - lastTime) / NANOSECONDS_PER_TICK, 2f);
         lastTime = currentTime;
 
         if (currentTooltip == null) {
-            if (tooltipQueue.isEmpty())
+            var tip = ImmersiveTips.getNextTip();
+            if (tip == null)
                 return;
 
-            currentTooltip = tooltipQueue.remove();
+            currentTooltip = tip.getMessage();
+            currentTooltip.animation.resetPlayhead(0f);
+            if (currentTooltip.subtext != null)
+                currentTooltip.subtext.animation.resetPlayhead(0f);
         }
 
-        renderTooltip(graphics, partialTicks, currentTooltip, 0);
-    }
+        // ticks the message, moves its timeline on and draws it with its subtext
+        currentTooltip.render(graphics, ticks);
+        framesDrawn++;
 
-    static void renderTooltip(GuiGraphics graphics, float deltaTicks, ImmersiveMessage tooltip, int depth) {
-        tooltip.tick(deltaTicks);
-        tooltip.animation.advancePlayhead(deltaTicks / 20);
-
-        if (depth == 0 && tooltip.animation.getCurrent() >= tooltip.animation.duration)
-        {
+        if (currentTooltip.animation.getCurrent() >= currentTooltip.animation.duration)
             currentTooltip = null;
-            return;
-        }
-
-        renderer.render(tooltip, graphics, deltaTicks);
-
-        if (tooltip.subtext != null)
-            renderTooltip(graphics, deltaTicks, tooltip.subtext, depth + 1);
-    }
-
-
-    private static ITooltipRenderer initRenderer() {
-        if (PlatformUtils.isModLoaded("caxton"))
-           return new CaxtonRenderer();
-
-        return new VanillaRenderer();
-    }
-
-    static void showToPlayer(LocalPlayer player, ImmersiveMessage tooltip) {
-        tooltipQueue.add(tooltip);
     }
 
     public static boolean hasTooltip() {
         return currentTooltip != null;
     }
 
-    public static int queueCount() {
-        return tooltipQueue.size();
+    public static ImmersiveMessage current() {
+        return currentTooltip;
+    }
+
+    /** Frames a tip was drawn in (for the playtests). */
+    public static long framesDrawn() {
+        return framesDrawn;
     }
 }

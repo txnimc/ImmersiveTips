@@ -1,113 +1,67 @@
 package toni.immersivetips;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import toni.immersivetips.foundation.ImmersiveTip;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import toni.immersivetips.foundation.TipsPersistentData;
-import toni.immersivetips.foundation.TipsResourceReloadListener;
-import toni.immersivetips.foundation.config.AllConfigs;
+import toni.immersivetips.platform.Platform;
+import toni.immersivetips.playtest.PlaytestBoot;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
 
-#if FABRIC
-    import net.fabricmc.loader.api.FabricLoader;
-    import net.fabricmc.api.EnvType;
-    import net.fabricmc.api.ClientModInitializer;
-    import net.fabricmc.api.ModInitializer;
-    #if after_21_1
-    import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
-    import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.client.ConfigScreenFactoryRegistry;
-    import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-    #endif
+/**
+ * Common entry point, and where the loaded tips live. Every loader's entry class (platform/<loader>) calls
+ * {@link #init} first. The mod only does something on the client ({@link ImmersiveTipsClient}).
+ */
+public final class ImmersiveTips {
+    public static final String MOD_ID = "immersivetips";
+    public static final String NAME = "Immersive Tips";
+    public static final Logger LOG = LoggerFactory.getLogger(NAME);
+    /** The names the 1.x versions of this mod used. */
+    public static final String ID = MOD_ID;
+    public static final String MODNAME = NAME;
+    public static final Logger LOGGER = LOG;
 
-    #if current_20_1
-    import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
-    #endif
-#endif
-
-#if FORGE
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLLoader;
-#endif
-
-
-#if NEO
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLLoader;
-#endif
-
-
-#if FORGELIKE
-@Mod("immersivetips")
-#endif
-public class ImmersiveTips #if FABRIC implements ModInitializer, ClientModInitializer #endif
-{
-    public static final String MODNAME = "Immersive Tips";
-    public static final String ID = "immersivetips";
-    public static final Logger LOGGER = LogManager.getLogger(MODNAME);
     private static final Random random = new Random();
 
     public static TipsPersistentData persistentData;
 
+    /** Tips from resource packs and from {@link toni.immersivetips.api.CollectTips} listeners. */
     public static List<ImmersiveTip> LocalTips = new ArrayList<>();
+    /** Tips from the list on GitHub. */
     public static List<ImmersiveTip> RemoteTips = new ArrayList<>();
 
     public static Map<ImmersiveTip.Priority, List<ImmersiveTip>> EnabledTips = new HashMap<>();
     public static List<ImmersiveTip> DisabledTips = new ArrayList<>();
-    public static Map<ResourceLocation, List<Component>> ItemTooltips = new HashMap<>();
+    /** Extra tooltip lines by item id ("minecraft:oak_planks"). */
+    public static Map<String, List<Component>> ItemTooltips = new HashMap<>();
 
-    public ImmersiveTips(#if NEO IEventBus modEventBus, ModContainer modContainer #endif) {
-        #if FORGE
-        var context = FMLJavaModLoadingContext.get();
-        var modEventBus = context.getModEventBus();
-        #endif
+    private ImmersiveTips() {
+    }
 
-        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new TipsResourceReloadListener());
-
-        #if FORGELIKE
-        modEventBus.addListener(this::commonSetup);
-        modEventBus.addListener(this::clientSetup);
-
-        AllConfigs.register((type, spec) -> {
-            #if FORGE
-            ModLoadingContext.get().registerConfig(type, spec);
-            #elif NEO
-            modContainer.registerConfig(type, spec);
-            #endif
-        });
-        #endif
+    public static void init(Platform platform) {
+        Platform.set(platform);
+        PlaytestBoot.init();
+        LOG.info("{} loaded on {}", NAME, platform.loader());
     }
 
     public static ImmersiveTip getNextTip() {
-        List<ImmersiveTip> list = null;
+        List<ImmersiveTip> list;
         double weight = Math.random();
 
-        // check immediate prio tips and remove all that are expired
         var immediate = EnabledTips.get(ImmersiveTip.Priority.IMMEDIATE);
         var high = EnabledTips.get(ImmersiveTip.Priority.HIGH);
         var medium = EnabledTips.get(ImmersiveTip.Priority.MEDIUM);
         var low = EnabledTips.get(ImmersiveTip.Priority.LOW);
 
-        var highSize = high != null && !high.isEmpty() ? high.size() : 0;
-        var mediumSize = high != null && !high.isEmpty() ? high.size() : 0;
+        var highSize = high != null ? high.size() : 0;
+        var mediumSize = medium != null ? medium.size() : 0;
 
         var highWeight = (1f - Math.max(0.3f, Math.min(0.4f, highSize * 0.02f)));
         var mediumWeight = (highWeight - Math.max(0.3f, Math.min(0.3f, mediumSize * 0.02f)));
@@ -125,61 +79,37 @@ public class ImmersiveTips #if FABRIC implements ModInitializer, ClientModInitia
             list = low;
         }
 
-        if (list == null || list.isEmpty())
-            return null;
+        // nothing in the list the dice picked: the first list that has a tip
+        if (list == null || list.isEmpty()) {
+            list = null;
+            for (var candidate : Arrays.asList(high, medium, low)) {
+                if (candidate != null && !candidate.isEmpty()) {
+                    list = candidate;
+                    break;
+                }
+            }
+            if (list == null) return null;
+        }
 
         ImmersiveTip tip = list.get(random.nextInt(list.size()));
 
+        // a tip with a multiplier is shown that many times, then never again
         if (tip.multiplier > -1) {
             tip.multiplier -= 1;
             if (tip.multiplier <= 0) {
                 list.remove(tip);
                 DisabledTips.add(tip);
-                persistentData.seenTips.add(tip.hashCode());
-                persistentData.save();
+                if (persistentData != null) {
+                    persistentData.seenTips.add(tip.hashCode());
+                    persistentData.save();
+                }
             }
         }
 
         return tip;
     }
 
-
-    #if FABRIC @Override #endif
-    public void onInitialize() {
-        #if FABRIC
-            AllConfigs.register((type, spec) -> {
-                #if AFTER_21_1
-                NeoForgeConfigRegistry.INSTANCE.register(ImmersiveTips.ID, type, spec);
-                #else
-                ForgeConfigRegistry.INSTANCE.register(ImmersiveTips.ID, type, spec);
-                #endif
-            });
-        #endif
-    }
-
-    #if FABRIC @Override #endif
-    public void onInitializeClient() {
-        persistentData = TipsPersistentData.load();
-
-        ImmersiveTipsClient.init();
-
-        ClientLifecycleEvents.CLIENT_STOPPING.register((mc) -> ImmersiveTips.persistentData.save());
-    }
-
-    // Forg event stubs to call the Fabric initialize methods, and set up cloth config screen
-    #if FORGELIKE
-    public void commonSetup(FMLCommonSetupEvent event) { onInitialize(); }
-    public void clientSetup(FMLClientSetupEvent event) { onInitializeClient(); }
-    #endif
-
     public static boolean isDedicatedServer() {
-        #if FABRIC
-        return FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER;
-        #elif NEO
-        return FMLLoader.getDist() == Dist.DEDICATED_SERVER;
-        #else
-        return FMLLoader.getDist() == Dist.DEDICATED_SERVER;
-        #endif
+        return !Platform.get().isClient();
     }
-
 }

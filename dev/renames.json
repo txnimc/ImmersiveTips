@@ -1,0 +1,3 @@
+[
+  {"regex": "\\bGuiGraphicsExtractor\\b", "to": "GuiGraphics", "when": "<26.1"}
+]

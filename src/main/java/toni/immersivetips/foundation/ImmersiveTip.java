@@ -1,50 +1,39 @@
 package toni.immersivetips.foundation;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.google.gson.JsonObject;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.StringRepresentable;
 import toni.immersivemessages.api.ImmersiveMessage;
 import toni.immersivemessages.api.TextAnchor;
+import toni.immersivetips.api.ModifyTip;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
+import java.util.Locale;
 
+/**
+ * One tip. In a resource pack (assets/immersivetips/tips/*.json, lists named immediate / high / medium / low):
+ * {"title": "...", "literal": "...", "translate": "a.translation.key", "duration": 15, "multiplier": 5}
+ */
 public class ImmersiveTip {
-    public static final Codec<ImmersiveTip> CODEC = RecordCodecBuilder.create(instance ->
-        instance.group(
-            Codec.STRING.optionalFieldOf("title").forGetter((tip) -> Optional.ofNullable(tip.title)),
-            Codec.STRING.optionalFieldOf("literal").forGetter((tip) -> Optional.ofNullable(tip.literal)),
-            Codec.STRING.optionalFieldOf("condition").forGetter((tip) -> Optional.ofNullable(tip.condition)),
-            ResourceLocation.CODEC.optionalFieldOf("translate").forGetter((tip) -> Optional.ofNullable(tip.translate)),
-            Codec.FLOAT.optionalFieldOf("duration").forGetter((tip) -> Optional.of(tip.duration)),
-            Codec.INT.optionalFieldOf("multiplier").forGetter((tip) -> Optional.of(tip.multiplier)),
-            Priority.CODEC.optionalFieldOf("priority").forGetter((tip) -> Optional.of(tip.priority))
-        ).apply(instance, ImmersiveTip::new)
-    );
-
     private ImmersiveMessage cachedMessage;
 
     public String title;
     public String literal = "";
-    public ResourceLocation translate;
+    /** A translation key; when set it wins over {@link #literal}, which is the fallback. */
+    public String translate;
 
     public Priority priority = Priority.LOW;
+    /** Seconds on screen. */
     public float duration = 15f;
+    /** How many times the tip is shown before it is retired for good; -1 for always. */
     public int multiplier = -1;
+    /** Read from the files and kept, not evaluated yet. */
     public String condition = "";
 
     public ImmersiveTip(String title, String literal) {
         this.title = title;
         this.literal = literal;
-    }
-
-    public ImmersiveTip(String title, ResourceLocation translate) {
-        this.title = title;
-        this.translate = translate;
     }
 
     public ImmersiveTip(String title, String literal, float duration) {
@@ -53,28 +42,28 @@ public class ImmersiveTip {
         this.duration = duration;
     }
 
-    public ImmersiveTip(String title, ResourceLocation translate, float duration) {
-        this.title = title;
-        this.translate = translate;
-        this.duration = duration;
+    public static ImmersiveTip translated(String title, String translationKey, float duration) {
+        var tip = new ImmersiveTip(title, "", duration);
+        tip.translate = translationKey;
+        return tip;
     }
 
-    public ImmersiveTip(
-        Optional<String> title,
-        Optional<String> literal,
-        Optional<String> condition,
-        Optional<ResourceLocation> translate,
-        Optional<Float> duration,
-        Optional<Integer> multiplier,
-        Optional<Priority> priority)
-    {
-        this.title = title.orElse("Tip");
-        this.literal = literal.orElse("");
-        this.condition = condition.orElse("");
-        this.translate = translate.orElse(null);
-        this.duration = duration.orElse(15f);
-        this.multiplier = multiplier.orElse(-1);
-        this.priority = priority.orElse(Priority.MEDIUM);
+    /** From a tip file. Throws on values of the wrong type; the caller reports the file. */
+    public static ImmersiveTip fromJson(JsonObject json) {
+        var tip = new ImmersiveTip(json.has("title") ? json.get("title").getAsString() : "Tip",
+            json.has("literal") ? json.get("literal").getAsString() : "");
+        if (json.has("condition")) tip.condition = json.get("condition").getAsString();
+        if (json.has("translate")) tip.translate = translationKey(json.get("translate").getAsString());
+        if (json.has("duration")) tip.duration = json.get("duration").getAsFloat();
+        if (json.has("multiplier")) tip.multiplier = json.get("multiplier").getAsInt();
+        tip.priority = json.has("priority") ? Priority.byName(json.get("priority").getAsString()) : Priority.MEDIUM;
+        return tip;
+    }
+
+    /** The 1.x versions read the key as a resource location and used its path: "minecraft:a.b" means "a.b". */
+    public static String translationKey(String value) {
+        int colon = value.indexOf(':');
+        return colon < 0 ? value : value.substring(colon + 1);
     }
 
     public ImmersiveMessage getMessage() {
@@ -102,25 +91,32 @@ public class ImmersiveTip {
                 .fadeOut(0.5f)
             );
 
+        ModifyTip.fire(this.cachedMessage);
+
         return cachedMessage;
     }
 
-
+    /** Also what immersivetips.json remembers a retired tip by. */
+    @Override
     public int hashCode() {
-        return ((translate != null ? translate.getPath() : "") + literal).hashCode();
+        return ((translate != null ? translate : "") + literal).hashCode();
     }
 
-    private String getText() {
-        return translate == null ? literal : Component.translatableWithFallback(translate.getPath(), literal).getString();
+    @Override
+    public boolean equals(Object other) {
+        return this == other;
     }
 
-    public enum Priority implements StringRepresentable {
+    public String getText() {
+        return translate == null ? literal : Component.translatableWithFallback(translate, literal).getString();
+    }
+
+    public enum Priority {
         LOW("low"),
         MEDIUM("medium"),
         HIGH("high"),
         IMMEDIATE("immediate");
 
-        public static final Codec<Priority> CODEC = StringRepresentable.fromEnum(Priority::values);
         public static final List<Priority> VALUES = Arrays.stream(Priority.values()).toList();
 
         private final String name;
@@ -129,9 +125,13 @@ public class ImmersiveTip {
             this.name = name;
         }
 
-        @Override
         public String getSerializedName() {
             return name;
+        }
+
+        /** "low", "LOW"...; throws IllegalArgumentException for anything else. */
+        public static Priority byName(String name) {
+            return valueOf(name.trim().toUpperCase(Locale.ROOT));
         }
     }
 }
