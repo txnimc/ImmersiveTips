@@ -6,7 +6,6 @@ import org.slf4j.LoggerFactory;
 import toni.immersivetips.foundation.ImmersiveTip;
 import toni.immersivetips.foundation.TipsPersistentData;
 import toni.immersivetips.platform.Platform;
-import toni.immersivetips.playtest.PlaytestBoot;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -47,7 +46,6 @@ public final class ImmersiveTips {
 
     public static void init(Platform platform) {
         Platform.set(platform);
-        PlaytestBoot.init();
         LOG.info("{} loaded on {}", NAME, platform.loader());
     }
 

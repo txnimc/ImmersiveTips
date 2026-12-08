@@ -3,17 +3,9 @@
   "minVersion": "0.8",
   "package": "toni.immersivetips.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": [
-  ],
-  "client": [
-    "client.ItemStackMixin",
-    "client.LanguageManagerMixin",
-    "client.MinecraftMixin",
-    "client.MinecraftStopMixin",
-    "client.ScreenMixin"
-  ],
-  "server": [
-  ],
+  "mixins": [],
+  "client": [],
+  "server": [],
   "injectors": {
     "defaultRequire": 1
   }
