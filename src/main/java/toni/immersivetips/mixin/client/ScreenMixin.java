@@ -11,12 +11,20 @@ import toni.immersivetips.TipRenderer;
 /** After a screen (and its tooltip) is drawn: the tip, on the screens that have tips. */
 @Mixin(Screen.class)
 public class ScreenMixin {
-    //? if >=26.1 {
+    //? if >=26.4 {
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("RETURN"))
-    //?} else {
-    /*@Inject(method = "renderWithTooltip", at = @At("RETURN"))
-    *///?}
+    private void immersivetips$drawTip(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        TipRenderer.drawOnScreen(graphics, (Screen) (Object) this, graphics.partialTicks());
+    }
+    //?} elif >=26.1 {
+    /*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("RETURN"))
     private void immersivetips$drawTip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         TipRenderer.drawOnScreen(graphics, (Screen) (Object) this, delta);
     }
+    *///?} else {
+    /*@Inject(method = "renderWithTooltip", at = @At("RETURN"))
+    private void immersivetips$drawTip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        TipRenderer.drawOnScreen(graphics, (Screen) (Object) this, delta);
+    }
+    *///?}
 }

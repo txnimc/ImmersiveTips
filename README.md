@@ -23,7 +23,7 @@ with the [Immersive Tips Discord bot](https://discord.gg/WvDQYaKtS5).
 
 | | |
 |---|---|
-| Minecraft | 26.3, 26.1.2, 1.21.1 (Fabric, NeoForge), 1.20.1 (Fabric, Forge) |
+| Minecraft | 26.4, 26.1.2, 1.21.1 (Fabric, NeoForge), 1.20.1 (Fabric, Forge) |
 | Required | [TxniLib](https://modrinth.com/mod/txnilib) 2.0, [Immersive Messages API](https://modrinth.com/mod/immersive-messages-api) 2.0, Fabric API on Fabric |
 
 ## For modpack authors
