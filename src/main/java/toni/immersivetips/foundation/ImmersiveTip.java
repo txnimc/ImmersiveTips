@@ -108,7 +108,7 @@ public class ImmersiveTip {
     }
 
     public String getText() {
-        return translate == null ? literal : Component.translatableWithFallback(translate, literal).getString();
+        return translate == null ? literal : toni.immersivetips.legacy.LegacyText.translatable(translate, literal).getString();
     }
 
     public enum Priority {

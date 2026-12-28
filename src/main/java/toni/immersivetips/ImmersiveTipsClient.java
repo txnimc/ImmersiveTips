@@ -39,9 +39,6 @@ public final class ImmersiveTipsClient {
             addEnabledScreen(ProgressScreen.class);
             addEnabledScreen(ConnectScreen.class);
             addEnabledScreen(DisconnectedScreen.class);
-            //? if >=1.21 {
-            addEnabledScreen(net.minecraft.client.gui.screens.GenericMessageScreen.class);
-            //?}
         }
 
         if (config.enableOnDeathScreen.get())

@@ -1,6 +1,6 @@
 package toni.immersivetips;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import toni.immersivetips.legacy.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import toni.immersivemessages.api.ImmersiveMessage;
 import toni.immersivetips.foundation.config.AllConfigs;
