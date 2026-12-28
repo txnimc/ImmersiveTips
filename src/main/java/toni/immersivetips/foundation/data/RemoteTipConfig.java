@@ -12,11 +12,11 @@ import toni.immersivetips.foundation.ImmersiveTip;
 import toni.immersivetips.foundation.TipsResourceReloadListener;
 import toni.immersivetips.foundation.config.AllConfigs;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,21 +55,26 @@ public class RemoteTipConfig {
     }
 
     private static String fetchJson(String url) throws Exception {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-        HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(url))
-            .timeout(Duration.ofSeconds(20))
-            .GET()
-            .build();
+        // not java.net.http: 1.16.5 runs on Java 8
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setConnectTimeout(10_000);
+        connection.setReadTimeout(20_000);
+        connection.setInstanceFollowRedirects(false);
+        try {
+            if (connection.getResponseCode() != 200) {
+                ImmersiveTips.LOGGER.warn("Could not load the remote tips: HTTP {}", connection.getResponseCode());
+                return null;
+            }
 
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-
-        if (response.statusCode() != 200) {
-            ImmersiveTips.LOGGER.warn("Could not load the remote tips: HTTP {}", response.statusCode());
-            return null;
+            try (InputStream in = connection.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                for (int read; (read = in.read(buffer)) != -1; ) out.write(buffer, 0, read);
+                return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            }
+        } finally {
+            connection.disconnect();
         }
-
-        return response.body();
     }
 
     public static void loadTips(List<RemoteTipConfig> list) {

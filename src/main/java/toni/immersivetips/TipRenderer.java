@@ -1,6 +1,6 @@
 package toni.immersivetips;
 
-import toni.immersivetips.legacy.GuiGraphicsExtractor;
+import toni.lib.legacy.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import toni.immersivemessages.api.ImmersiveMessage;
 import toni.immersivetips.foundation.config.AllConfigs;
@@ -21,7 +21,7 @@ public class TipRenderer {
         return ImmersiveTipsClient.EnabledScreens.contains(screen.getClass()) || config.whitelistedScreens.get().contains(name);
     }
 
-    public static void drawOnScreen(GuiGraphicsExtractor graphics, Screen screen, float delta) {
+    public static void drawOnScreen(GuiGraphics graphics, Screen screen, float delta) {
         if (!isEnabledOn(screen))
             return;
 

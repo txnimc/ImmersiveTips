@@ -1,17 +1,33 @@
-# Tips: loaded from the resource packs, the remote format, and a tip drawn on the pause screen.
-cmd time set 6000
-cmd gamemode creative @a
-cmd tp @a 0.5 -60 0.5 -90 0
-wait 40
+# Tips: loaded from the resource packs, drawn while the world loaded, a list from a (local) web server, and a tip
+# on the pause and death screens.
 java mod_loaded
 java tips_loaded
+java tips_loading
+cmd time set 6000
+cmd gamemode survival @a
+cmd tp @a 0.5 -60 0.5 -90 0
+wait 40
+java tips_fetch
+until java tips_remote within 400
 java tips_remote
 
 # the pause screen (no commands while the game is paused)
 java tips_pause
 wait 30
 screen pause_open PauseScreen
+until java tips_drawn within 200
 shot 01_pause_tip
 java tips_drawn
 close
 wait 10
+
+java tips_mark
+cmd kill @a
+until screen DeathScreen within 200
+until java tips_drawn within 200
+wait 30
+shot 02_death_tip
+java tips_drawn
+java tips_respawn
+wait 20
+screen respawned none

@@ -3,11 +3,14 @@ package toni.immersivetips.foundation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import toni.immersivetips.ImmersiveTips;
 import toni.immersivetips.api.CollectTips;
 import toni.immersivetips.foundation.config.AllConfigs;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -26,13 +29,16 @@ public class TipsResourceReloadListener {
         ImmersiveTips.LocalTips.addAll(tips);
 
         boolean legacy = AllConfigs.client() == null || AllConfigs.client().enableLegacyTips.get();
-        for (var entry : manager.listResources("tips", path -> path.getPath().endsWith(".json")).entrySet()) {
-            var id = entry.getKey();
+        //? if >=1.19 {
+        for (var id : manager.listResources("tips", path -> path.getPath().endsWith(".json")).keySet()) {
+        //?} else {
+        /*for (var id : manager.listResources("tips", path -> path.endsWith(".json"))) {
+        *///?}
             boolean own = id.getNamespace().equals("immersivetips");
             if (!own && !(legacy && id.getNamespace().equals("tipsmod"))) continue;
 
-            try (var reader = new InputStreamReader(entry.getValue().open(), StandardCharsets.UTF_8)) {
-                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+            try (var reader = new InputStreamReader(open(manager, id), StandardCharsets.UTF_8)) {
+                JsonObject json = new JsonParser().parse(reader).getAsJsonObject();
                 if (own) loadImmersiveTipList(id.toString(), json);
                 else loadLegacyTip(id.toString(), json);
             } catch (Exception e) {
@@ -42,6 +48,14 @@ public class TipsResourceReloadListener {
 
         loadEnabledTips();
         ImmersiveTips.LOGGER.info("Loaded {} tips from resource packs", ImmersiveTips.LocalTips.size());
+    }
+
+    private static InputStream open(ResourceManager manager, ResourceLocation id) throws IOException {
+        //? if >=1.19 {
+        return manager.open(id);
+        //?} else {
+        /*return manager.getResource(id).getInputStream();
+        *///?}
     }
 
     public static void loadEnabledTips() {

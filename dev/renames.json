@@ -1,5 +1,4 @@
 [
-  {"regex": "\\bGuiGraphicsExtractor\\b", "to": "GuiGraphics", "when": "<26.1"},
   {"from": "org.slf4j.LoggerFactory", "to": "org.apache.logging.log4j.LogManager", "when": "<1.17"},
   {"from": "org.slf4j.Logger", "to": "org.apache.logging.log4j.Logger", "when": "<1.17"},
   {"regex": "\\bLoggerFactory\\.getLogger\\(", "to": "LogManager.getLogger(", "when": "<1.17"},

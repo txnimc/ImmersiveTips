@@ -10,35 +10,53 @@
 
 val t = extra["target"] as ModTarget
 
-// Examples:
-//
-// repositories {
-//     maven("https://maven.sample.org/releases") { name = "Sample" }
-// }
-//
-// dependencies {
-//     // a library shipped inside the jar (jar-in-jar) on every target
-//     "implementation"("org.sample:library:1.0")
-//     t.includeConfiguration("org.sample:library:1.0")
-//
-//     // only some targets: t.loader ("fabric", "neoforge", "forge"), t.mc, t.matches(">=1.21 <26.1"), t.optional("deps.x")
-//     // Fabric API (the template does everything with mixins): add deps.fabric_api to every Fabric target's
-//     // versions/<target>/gradle.properties and "fabric-api": "*" to fabric.mod.json "depends"
-//     if (t.loader == "fabric") {
-//         t.modConfiguration("implementation")("net.fabricmc.fabric-api:fabric-api:${t.prop("deps.fabric_api")}")
-//     }
-// }
-
 repositories {
-    // TxniLib 2.0.0 and Immersive Messages 2.0.0 are not published yet: their jars come from the sibling projects'
-    // dist/ folders (coordinates local:<id>:<version>+<target>). Replace with Modrinth coordinates once released.
+    // the builds of TxniLib and Immersive Messages for these versions, from the clones beside this one (`gradlew dist` there)
     flatDir { dirs(rootProject.file("../txnilib/dist"), rootProject.file("../immersive-messages/dist")) }
 }
 
-repositories {
-    // TxniLib and the other ol1v3 mods (group dev.ol1v3)
-    maven("https://maven.ol1v3.dev/releases") {
-        name = "ol1v3"
-        content { includeGroup("dev.ol1v3") }
+// Dev runs never download the real list of tips from GitHub: the playtest serves one on 127.0.0.1 (`java tips_fetch`)
+val tipsConfig = file("run/config/immersivetips-client.toml")
+if (!tipsConfig.exists()) {
+    tipsConfig.parentFile.mkdirs()
+    tipsConfig.writeText("\"Enable Remote Loading Screen Tips\" = false\n\"Enable Remote Item Tips\" = false\n")
+}
+
+if (t.loader == "fabric") {
+    // Dev runs only: ModernFix (it comes with Comparator) can't handle a mod whose files lie in several folders and
+    // reports them as missing, so the tips and their translations would not load. A jar has one root and is not affected.
+    val option = "mixin.perf.resourcepacks=false"
+    val config = file("run/config/modernfix-mixins.properties")
+    if (!config.exists() || option !in config.readLines()) {
+        config.parentFile.mkdirs()
+        config.appendText("$option\n")
+    }
+}
+
+if (t.matches("<1.17")) {
+    // Playtests only: the resource packs of these loaders read one folder per mod (Fabric API: the classes, Forge: the
+    // resources), so the tips would be missing. Starts the game from one folder
+    // that holds everything, build/playtest/root, by rewriting the launch file playtest.py reads.
+    // Added this late so that it comes after the action that writes the file.
+    val root = layout.buildDirectory.dir("playtest/root").get().asFile
+    gradle.projectsEvaluated {
+        for (name in listOf("playtestClientLaunch", "playtestServerLaunch")) tasks.findByName(name)?.doLast {
+            val file = outputs.files.singleFile
+            @Suppress("UNCHECKED_CAST")
+            val launch = groovy.json.JsonSlurper().parse(file) as MutableMap<String, Any?>
+            val folders = (launch["outputs"] as List<*>).map { it.toString() }
+            project.sync {
+                from(folders)
+                into(root)
+                duplicatesStrategy = DuplicatesStrategy.INCLUDE
+            }
+            launch["classpath"] = listOf(root.absolutePath) + (launch["classpath"] as List<*>).filter { it !in folders }
+            @Suppress("UNCHECKED_CAST")
+            val environment = launch["environment"] as Map<String, Any?>
+            // Forge takes the first folder for the resources and looks for classes in the others
+            if ("MOD_CLASSES" in environment)
+                launch["environment"] = environment + ("MOD_CLASSES" to "main%%${root.absolutePath}${File.pathSeparator}main%%${root.absolutePath}")
+            file.writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(launch)))
+        }
     }
 }
