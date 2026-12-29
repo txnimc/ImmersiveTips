@@ -60,3 +60,9 @@ if (t.matches("<1.17")) {
         }
     }
 }
+
+// Tips about things that came with 1.17 stay out of the 1.16.5 jars
+if (t.matches("<1.17")) tasks.named<ProcessResources>("processResources") {
+    for (tip in listOf("axolotl_food", "azalea_caves", "dripstone_lava", "freezing_leather", "goat_milk", "mean_goats", "sheared_cave_vines", "wax_copper"))
+        exclude("assets/tipsmod/tips/$tip.json")
+}
